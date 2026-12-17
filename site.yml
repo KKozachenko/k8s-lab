@@ -1,0 +1,6 @@
+---
+- name: Общая подготовка всех ВМ
+  hosts: all
+  become: true
+  roles:
+    - common

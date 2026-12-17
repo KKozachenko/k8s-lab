@@ -1,0 +1,111 @@
+---
+- name: Установить hostname
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+
+- name: Настроить sudo без пароля для oper
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/oper
+    content: "oper ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Установить часовой пояс
+  community.general.timezone:
+    name: Europe/Moscow
+
+- name: Отключить swap (немедленно)
+  ansible.builtin.shell: swapoff -a
+  changed_when: false
+
+- name: Отключить swap навсегда (убрать из fstab)
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#].*?\sswap\s+.*)$'
+    replace: '# \1'
+
+- name: Загрузить br_netfilter
+  community.general.modprobe:
+    name: br_netfilter
+    state: present
+
+- name: Загрузить overlay
+  community.general.modprobe:
+    name: overlay
+    state: present
+
+- name: Прописать hostname в /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "{{ ansible_host }} {{ ansible_hostname }}"
+    regexp: "^{{ ansible_host | regex_escape }}\\s"
+    state: present
+
+- name: Сетевые параметры для Kubernetes
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/99-k3s.conf
+    reload: true
+  loop:
+    - { key: net.bridge.bridge-nf-call-iptables,  value: '1' }
+    - { key: net.bridge.bridge-nf-call-ip6tables, value: '1' }
+    - { key: net.ipv4.ip_forward,                 value: '1' }
+
+- name: Приоритет IPv4 в разрешении имён (gai.conf)
+  ansible.builtin.copy:
+    dest: /etc/gai.conf
+    content: |
+      precedence ::ffff:0:0/96  100
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Настроить репозитории на зеркале Яндекса
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/debian.sources
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://mirror.yandex.ru/debian
+      Suites: trixie
+      Components: main contrib non-free non-free-firmware
+      Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+      Types: deb
+      URIs: https://mirror.yandex.ru/debian-security
+      Suites: trixie-security
+      Components: main contrib non-free non-free-firmware
+      Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+- name: Настроить backports-репозиторий на зеркале Яндекса
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/debian-backports.sources
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://mirror.yandex.ru/debian
+      Suites: trixie-backports
+      Components: main contrib non-free non-free-firmware
+      Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+- name: Обезвредить legacy sources.list (репозитории теперь в debian.sources)
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list
+    content: |
+      # Репозитории управляются Ansible — см. /etc/apt/sources.list.d/debian.sources
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Установить базовые пакеты
+  ansible.builtin.apt:
+    name: [curl, vim, htop]
+    state: present
+    update_cache: true
