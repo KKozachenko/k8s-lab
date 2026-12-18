@@ -104,6 +104,11 @@
     group: root
     mode: "0644"
 
+- name: Hyper-V integration daemons
+  ansible.builtin.package:
+    name: hyperv-daemons
+    state: present
+
 - name: Установить базовые пакеты
   ansible.builtin.apt:
     name: [curl, vim, htop]
