@@ -1,0 +1,15 @@
+# PVC — заявка приложения на хранилище.
+# Приложение знает только про имя PVC; какой PV за ним встанет — не его забота.
+# storageClassName: local-path — класс из коробки k3s (provisioner создаёт том автоматически).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: writer-data
+  namespace: lab
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce        # RWO: том одному узлу; поды этого узла пишут спокойно
+  resources:
+    requests:
+      storage: 1Gi

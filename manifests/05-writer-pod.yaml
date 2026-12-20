@@ -1,0 +1,31 @@
+# Под-писатель: раз в 5 секунд дописывает строку с текущим временем в том.
+# Сценарий проверки этапа: удалить под, создать заново с тем же PVC —
+# старые строки остаются (PVC пережил пересоздание пода, данные не потерялись).
+#
+# ВАЖНО: requests/limits по cpu и memory обязательны — иначе адмиссия квоты
+# lab-quota завернёт под (мы это уже видели на oom-demo).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: writer
+  namespace: lab
+spec:
+  restartPolicy: Never
+  containers:
+  - name: writer
+    image: busybox:1.36
+    command: ["sh", "-c", "while true; do echo \"$(date +%s) writer-alive\" >> /data/heartbeat.log; sleep 5; done"]
+    volumeMounts:
+    - name: data
+      mountPath: /data
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: writer-data   # ссылка на PVC из 04-pvc-writer.yaml
