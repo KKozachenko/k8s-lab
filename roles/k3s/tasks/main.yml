@@ -29,7 +29,7 @@
 - name: Забрать kubeconfig на контроллер
   ansible.builtin.fetch:
     src: /etc/rancher/k3s/k3s.yaml
-    dest: ~/k8s-lab/kubeconfig/
+    dest: kubeconfig/
     flat: true
   when: k3s_type == 'server'
 
